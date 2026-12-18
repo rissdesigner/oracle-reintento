@@ -83,6 +83,14 @@ jobs:
             exit 1
           fi
           echo "Llave SSH pública: formato válido"
+          # Datos para comparar con tu llave (una llave pública no es secreta)
+          echo "Huella:  $(ssh-keygen -l -f ~/oracle_demo.pub)"
+          echo "Inicio:  ${LLAVE:0:24}..."
+          echo "Final:   ...${LLAVE: -12}"
+          echo "Longitud: ${#LLAVE} caracteres"
+          if printf '%s' "$LLAVE" | LC_ALL=C grep -q '[^ -~]'; then
+            echo "AVISO: la llave contiene caracteres invisibles o no ASCII."
+          fi
 
       - name: Intentar crear el servidor
         id: crear

@@ -1,0 +1,87 @@
+# Reintenta crear el servidor gratuito de Oracle cada 30 minutos.
+# Cuando lo logra, abre un issue para avisarte y se desactiva solo.
+#
+# Secrets necesarios (Settings -> Secrets and variables -> Actions):
+#   OCI_USER_OCID      -> "user=" del archivo de configuración de la API key
+#   OCI_TENANCY_OCID   -> "tenancy="
+#   OCI_FINGERPRINT    -> "fingerprint="
+#   OCI_PRIVATE_KEY    -> contenido completo del archivo .pem de la API key
+#   SSH_PUBLIC_KEY     -> contenido de ~/.ssh/oracle_demo.pub (de Cloud Shell)
+
+name: Reintentar servidor Oracle
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # cada 30 minutos (GitHub puede retrasarlo un poco)
+  workflow_dispatch:          # botón "Run workflow" para lanzarlo a mano
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: oracle-reintento
+  cancel-in-progress: false
+
+jobs:
+  crear-servidor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      OCI_REGION: mx-monterrey-1
+      NOMBRE: mi-demo
+      OCPUS: "1"
+      MEMORIA_GB: "6"
+      MAX_MINUTOS: "28"
+      OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: "True"
+    steps:
+      - name: Descargar el script
+        uses: actions/checkout@v4
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar OCI CLI
+        run: pip install --quiet oci-cli
+
+      - name: Configurar credenciales de Oracle
+        env:
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+        run: |
+          mkdir -p ~/.oci
+          printf '%s\n' "$OCI_PRIVATE_KEY" > ~/.oci/oci_api_key.pem
+          chmod 600 ~/.oci/oci_api_key.pem
+          cat > ~/.oci/config <<EOF
+          [DEFAULT]
+          user=${OCI_USER_OCID}
+          fingerprint=${OCI_FINGERPRINT}
+          tenancy=${OCI_TENANCY_OCID}
+          region=${OCI_REGION}
+          key_file=${HOME}/.oci/oci_api_key.pem
+          EOF
+          chmod 600 ~/.oci/config
+          printf '%s\n' "$SSH_PUBLIC_KEY" > ~/oracle_demo.pub
+
+      - name: Intentar crear el servidor
+        id: crear
+        env:
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY_OCID }}
+        run: bash reintentar.sh
+
+      - name: Avisar y desactivar este workflow
+        if: steps.crear.outputs.creada == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "✅ Servidor de Oracle creado" \
+            --body "El servidor '${NOMBRE}' ya existe en Oracle. Entra a la consola → Compute → Instances para ver su IP pública. Este workflow se desactivó automáticamente." \
+            || echo "No se pudo crear el issue (¿están desactivados los issues en el repo?)"
+          gh workflow disable "${{ github.workflow }}" --repo "$GITHUB_REPOSITORY"

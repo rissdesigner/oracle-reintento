@@ -67,7 +67,22 @@ jobs:
           key_file=${HOME}/.oci/oci_api_key.pem
           EOF
           chmod 600 ~/.oci/config
-          printf '%s\n' "$SSH_PUBLIC_KEY" > ~/oracle_demo.pub
+
+          # --- Llave SSH pública: se limpia por si se copió en varias líneas ---
+          if printf '%s' "$SSH_PUBLIC_KEY" | grep -q "PRIVATE KEY"; then
+            echo "ERROR: en SSH_PUBLIC_KEY pegaste una llave PRIVADA. Debe ser la pública (ssh-rsa ...)."
+            exit 1
+          fi
+          LLAVE=$(printf '%s' "$SSH_PUBLIC_KEY" | tr -d '\r\n\t')
+          LLAVE=$(printf '%s' "$LLAVE" | sed -E 's/^(ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp[0-9]+) *(AAAA)/\1 \2/')
+          LLAVE=$(printf '%s' "$LLAVE" | sed -E 's/ *oracle-demo$//' | awk '{print $1" "$2}')
+          printf '%s\n' "$LLAVE" > ~/oracle_demo.pub
+          if ! ssh-keygen -l -f ~/oracle_demo.pub > /dev/null 2>&1; then
+            echo "ERROR: SSH_PUBLIC_KEY no tiene un formato válido."
+            echo "Debe ser UNA sola línea que empiece con 'ssh-rsa AAAA...'"
+            exit 1
+          fi
+          echo "Llave SSH pública: formato válido"
 
       - name: Intentar crear el servidor
         id: crear

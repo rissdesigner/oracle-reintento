@@ -1,4 +1,6 @@
-# Reintenta crear el servidor gratuito de Oracle cada 30 minutos.
+# Reintenta crear el servidor gratuito de Oracle.
+# Cada ejecución hace intentos durante ~5.5 horas; se programa una cada 2 horas
+# (si una sigue corriendo, la siguiente espera su turno).
 # Cuando lo logra, abre un issue para avisarte y se desactiva solo.
 #
 # Secrets necesarios (Settings -> Secrets and variables -> Actions):
@@ -12,7 +14,7 @@ name: Reintentar servidor Oracle
 
 on:
   schedule:
-    - cron: "*/30 * * * *"   # cada 30 minutos (GitHub puede retrasarlo un poco)
+    - cron: "17 */2 * * *"   # cada 2 horas, en el minuto 17 (evita la hora en punto, que GitHub satura)
   workflow_dispatch:          # botón "Run workflow" para lanzarlo a mano
 
 permissions:
@@ -27,13 +29,13 @@ concurrency:
 jobs:
   crear-servidor:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 345   # máximo permitido por GitHub: 360
     env:
       OCI_REGION: mx-monterrey-1
       NOMBRE: mi-demo
       OCPUS: "1"
       MEMORIA_GB: "6"
-      MAX_MINUTOS: "28"
+      MAX_MINUTOS: "330"
       OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: "True"
     steps:
       - name: Descargar el script

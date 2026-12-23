@@ -34,7 +34,9 @@ jobs:
       OCI_REGION: mx-monterrey-1
       NOMBRE: mi-demo
       OCPUS: "1"
-      MEMORIA_GB: "6"
+      MEMORIA_GB: "2"
+      INTENTAR_ARM: "true"    # VM.Standard.A1.Flex (OCPUS / MEMORIA_GB)
+      INTENTAR_AMD: "true"    # VM.Standard.E2.1.Micro (1/8 OCPU, 1 GB)
       MAX_MINUTOS: "330"
       OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: "True"
     steps:
@@ -106,7 +108,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh issue create --repo "$GITHUB_REPOSITORY" \
-            --title "✅ Servidor de Oracle creado" \
+            --title "✅ Servidor de Oracle creado (${{ steps.crear.outputs.tipo }})" \
             --body "El servidor '${NOMBRE}' ya existe en Oracle. Entra a la consola → Compute → Instances para ver su IP pública. Este workflow se desactivó automáticamente." \
             || echo "No se pudo crear el issue (¿están desactivados los issues en el repo?)"
           gh workflow disable "${{ github.workflow }}" --repo "$GITHUB_REPOSITORY"
